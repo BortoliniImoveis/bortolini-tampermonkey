@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS COM CORES LOCACAO
 // @namespace    http://tampermonkey.net/
-// @version      1.0.1
+// @version      1.0.2
 // @description  try to take over the world!
 // @author       Luiz Vanzo
 // @match        https://bortoliniimoveis.bitrix24.com.br/crm/deal/kanban/category/51/
@@ -35,7 +35,7 @@
 
             });
 
-            if (!status) return;
+            if (!status) card.style.backgroundColor = "";
 
             if (status.includes("❌AGUARDANDO RETORNO❌")) {
                 card.style.backgroundColor = "#ffb3b3"; // vermelho claro
@@ -55,6 +55,10 @@
 
             else if (status.includes("CADÊNCIA")) {
                 card.style.backgroundColor = "#fff3b3"; // amarelo pastel
+            }
+
+            else {
+                card.style.backgroundColor = ""; // cor padrão
             }
 
         });
