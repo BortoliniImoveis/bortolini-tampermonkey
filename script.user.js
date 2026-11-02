@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS COM CORES LOCACAO
 // @namespace    http://tampermonkey.net/
-// @version      1.0.2
+// @version      1.0.3
 // @description  try to take over the world!
 // @author       Luiz Vanzo
 // @match        https://bortoliniimoveis.bitrix24.com.br/crm/deal/kanban/category/51/
@@ -14,26 +14,53 @@
 (function () {
     'use strict';
 
+    // etapas cuja cor vem de outro campo (ID da etapa -> campo e cores por valor)
+    const REGRAS_POR_ETAPA = {
+        "C117:UC_64GVN5": { // Pendências
+            campo: "10. Status da Análise do Contrato",
+            cores: {
+                "PENDÊNCIA": "#FFC107",
+                "CADASTRO REPROVADO": "#F44336",
+                "PENDÊNCIA COMERCIAL": "#FF9800"
+            }
+        }
+    };
+
+    function lerCampo(card, campo) {
+
+        let valor = "";
+
+        card.querySelectorAll(".crm-kanban-item-fields-item").forEach(f => {
+
+            const title = f.querySelector(".crm-kanban-item-fields-item-title-text");
+            const value = f.querySelector(".crm-kanban-item-fields-item-value");
+
+            if (!title || !value) return;
+
+            if (title.innerText.includes(campo)) {
+                valor = value.innerText.trim().toUpperCase();
+            }
+
+        });
+
+        return valor;
+
+    }
+
     function aplicarCores() {
 
         document.querySelectorAll(".crm-kanban-item").forEach(card => {
 
-            let status = "";
+            const etapa = card.closest(".main-kanban-column-body")?.dataset.id;
+            const regra = REGRAS_POR_ETAPA[etapa];
 
-            const fields = card.querySelectorAll(".crm-kanban-item-fields-item");
+            if (regra) {
+                const valor = lerCampo(card, regra.campo);
+                card.style.backgroundColor = regra.cores[valor] || "";
+                return;
+            }
 
-            fields.forEach(f => {
-
-                const title = f.querySelector(".crm-kanban-item-fields-item-title-text");
-                const value = f.querySelector(".crm-kanban-item-fields-item-value");
-
-                if (!title || !value) return;
-
-                if (title.innerText.includes("Status do Atendimento")) {
-                    status = value.innerText.trim().toUpperCase();
-                }
-
-            });
+            const status = lerCampo(card, "Status do Atendimento");
 
             if (!status) card.style.backgroundColor = "";
 
