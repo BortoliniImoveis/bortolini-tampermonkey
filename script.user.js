@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         CARDS COM Geral
+// @name         CARDS CORES GERAL
 // @namespace    http://tampermonkey.net/
 // @version      1.0.8
 // @description  try to take over the world!
