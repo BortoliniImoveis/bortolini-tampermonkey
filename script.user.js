@@ -1,105 +1,211 @@
 // ==UserScript==
-// @name         CARDS COM CORES LOCACAO
+// @name         CARDS COM Geral
 // @namespace    http://tampermonkey.net/
-// @version      1.0.3
+// @version      1.0.8
 // @description  try to take over the world!
-// @author       Luiz Vanzo
-// @match        https://bortoliniimoveis.bitrix24.com.br/crm/deal/kanban/category/51/
+// @author       Luiz Vanzo, Iago Alencar
+// @match        https://bortoliniimoveis.bitrix24.com.br/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=bitrix24.com.br
 // @grant        none
-// @downloadURL  https://raw.githubusercontent.com/BortoliniImoveis/locacao-tampermonkey/main/script.user.js
-// @updateURL    https://raw.githubusercontent.com/BortoliniImoveis/locacao-tampermonkey/main/script.user.js
 // ==/UserScript==
-
+/* eslint-disable no-multi-spaces */
 (function () {
     'use strict';
 
-    // etapas cuja cor vem de outro campo (ID da etapa -> campo e cores por valor)
-    const REGRAS_POR_ETAPA = {
-        "C117:UC_64GVN5": { // Pendências
-            campo: "10. Status da Análise do Contrato",
-            cores: {
-                "PENDÊNCIA": "#FFC107",
-                "CADASTRO REPROVADO": "#F44336",
-                "PENDÊNCIA COMERCIAL": "#FF9800"
-            }
-        }
+    // ===== MAPPER: entidade:funil -> função de cores =====
+    const PIPES = {
+        'deal:1':  pipeCaptacaoVendas,
+        'deal:43': pipeVendas,
+        'deal:71': pipeCaptacaoLocacao,
+        'deal:117': pipeLocacao,
+        'lead':    pipeLeads,
     };
 
-    function lerCampo(card, campo) {
+    // ===== NEGÓCIOS - FUNIL 1 - CAPTAÇÃO VENDAS =====
+    // Tempo desde a (última) entrada na etapa EM CAPTAÇÃO, valendo em qualquer etapa.
+    // O reset ao reentrar vem do próprio campo: o BP sobrescreve a data a cada entrada.
+    const CAPTACAO_VENDAS_CAMPO_ENTRADA = '13. Etapa [EM CAPTAÇÃO]';
 
-        let valor = "";
+    function pipeCaptacaoVendas(card) {
+        const entrada = parseData(getCampo(card, CAPTACAO_VENDAS_CAMPO_ENTRADA));
+        if (!entrada) {
+            colorir(card, '');
+            return;
+        }
 
-        card.querySelectorAll(".crm-kanban-item-fields-item").forEach(f => {
-
-            const title = f.querySelector(".crm-kanban-item-fields-item-title-text");
-            const value = f.querySelector(".crm-kanban-item-fields-item-value");
-
-            if (!title || !value) return;
-
-            if (title.innerText.includes(campo)) {
-                valor = value.innerText.trim().toUpperCase();
-            }
-
-        });
-
-        return valor;
-
+        const dias = (Date.now() - entrada.getTime()) / 86400000;
+        if (dias > 3) {
+            colorir(card, '#ffc9c9'); // vermelho pastel
+        } else if (dias >= 1.5) {
+            colorir(card, '#fff3b3'); // amarelo pastel
+        } else {
+            colorir(card, '');
+        }
     }
 
-    function aplicarCores() {
+    // ===== NEGÓCIOS - FUNIL 43 - VENDAS =====
+    // Dias sem atualização (campo "Modificado em"), só nas 2 primeiras etapas.
+    const VENDAS_ETAPAS = [
+        'C43:NEW',               // ATENDIMENTO
+        'C43:PREPAYMENT_INVOIC', // PRIMEIRA VISITA AGENDADA
+    ];
 
-        document.querySelectorAll(".crm-kanban-item").forEach(card => {
+    function pipeVendas(card) {
+        if (!VENDAS_ETAPAS.includes(getEtapa(card))) {
+            colorir(card, '');
+            return;
+        }
 
-            const etapa = card.closest(".main-kanban-column-body")?.dataset.id;
-            const regra = REGRAS_POR_ETAPA[etapa];
+        const modificado = parseData(getCampo(card, 'Modificado em'));
+        if (!modificado) {
+            colorir(card, '');
+            return;
+        }
 
-            if (regra) {
-                const valor = lerCampo(card, regra.campo);
-                card.style.backgroundColor = regra.cores[valor] || "";
-                return;
-            }
-
-            const status = lerCampo(card, "Status do Atendimento");
-
-            if (!status) card.style.backgroundColor = "";
-
-            if (status.includes("❌AGUARDANDO RETORNO❌")) {
-                card.style.backgroundColor = "#ffb3b3"; // vermelho claro
-            }
-
-            else if (status.includes("EM ATENDIMENTO")) {
-                card.style.backgroundColor = "#b3f2cc";
-            }
-
-            else if (status.includes("CHAMAR NOVAMENTE")) {
-                card.style.backgroundColor = "#b3d9ff"; // azul claro
-            }
-
-            else if (status.includes("DESOCUPAÇÃO")) {
-                card.style.backgroundColor = "#b390cc"; // roxo
-            }
-
-            else if (status.includes("CADÊNCIA")) {
-                card.style.backgroundColor = "#fff3b3"; // amarelo pastel
-            }
-
-            else {
-                card.style.backgroundColor = ""; // cor padrão
-            }
-
-        });
-
+        const dias = (Date.now() - modificado.getTime()) / 86400000;
+        if (dias >= 30) {
+            colorir(card, '#ffc9c9'); // vermelho pastel
+        } else if (dias > 7) {
+            colorir(card, '#ffd8a8'); // laranja pastel
+        } else if (dias >= 5) {
+            colorir(card, '#fff3b3'); // amarelo pastel
+        } else {
+            colorir(card, '');
+        }
     }
 
-    // roda inicial
-    setTimeout(aplicarCores, 2000);
+    // ===== NEGÓCIOS - FUNIL 71 - CAPTAÇÃO LOCAÇÃO =====
+    function pipeCaptacaoLocacao(card) {
+        const status = getCampo(card, 'Status do Atendimento');
 
-    // observa mudanças do Kanban (Bitrix SPA)
-    const observer = new MutationObserver(aplicarCores);
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true
+        if (status.includes('FOTOS PENDENTES')) {
+            colorir(card, '#fff3b3'); // amarelo pastel
+        } else {
+            colorir(card, '');
+        }
+    }
+
+    // ===== NEGÓCIOS - FUNIL 51 - LOCAÇÃO =====
+    // Etapas cuja cor vem de outro campo (ID da etapa -> campo e cores por valor exato)
+    const LOCACAO_REGRAS_POR_ETAPA = {
+        'C117:UC_64GVN5': { // Pendências
+            campo: '10. Status da Análise do Contrato',
+            cores: {
+                'PENDÊNCIA': '#FFC107',
+                'CADASTRO REPROVADO': '#F44336',
+                'PENDÊNCIA COMERCIAL': '#FF9800',
+            },
+        },
+    };
+
+    // Status do Atendimento -> cor (a primeira que bater vence, então a ordem importa)
+    const LOCACAO_CORES_STATUS = [
+        ['AGUARDANDO RETORNO', '#ffb3b3'], // vermelho claro
+        ['EM ATENDIMENTO',    '#b3f2cc'], // verde claro
+        ['CHAMAR NOVAMENTE',   '#b3d9ff'], // azul claro
+        ['DESOCUPAÇÃO',        '#b390cc'], // roxo
+        ['CADÊNCIA',           '#fff3b3'], // amarelo pastel
+    ];
+
+    function pipeLocacao(card) {
+        const regra = LOCACAO_REGRAS_POR_ETAPA[getEtapa(card)];
+        if (regra) {
+            const valor = getCampo(card, regra.campo);
+            colorir(card, regra.cores[valor] || '');
+            return;
+        }
+
+        const status = getCampo(card, 'Status do Atendimento');
+        colorir(card, corPorTexto(status, LOCACAO_CORES_STATUS));
+    }
+
+    // ===== LEADS =====
+    const LEADS_CORES_STATUS = [
+        ['AGUARDANDO RETORNO', '#ffb3b3'], // vermelho claro
+        ['EM ATENDIMENTO',     '#b3f2cc'], // verde claro
+        ['CHAMAR NOVAMENTE',   '#b3d9ff'], // azul claro
+        ['DESOCUPAÇÃO',        '#b390cc'], // roxo
+        ['AGUARDANDO IMÓVEL',  '#d9b3ff'], // roxo claro
+        ['CADÊNCIA',           '#fff3b3'], // amarelo pastel
+    ];
+
+    function pipeLeads(card) {
+        const status = getCampo(card, 'Status do Atendimento');
+        colorir(card, corPorTexto(status, LEADS_CORES_STATUS));
+    }
+
+    // ===== HELPERS =====
+
+    // Valor (em maiúsculas) do campo cujo título contém o texto informado
+    function getCampo(card, titulo) {
+        const fields = card.querySelectorAll('.crm-kanban-item-fields-item');
+        for (const f of fields) {
+            const t = f.querySelector('.crm-kanban-item-fields-item-title-text');
+            const v = f.querySelector('.crm-kanban-item-fields-item-value');
+            if (t && v && t.innerText.includes(titulo)) {
+                return v.innerText.trim().toUpperCase();
+            }
+        }
+        return '';
+    }
+
+    // ID da etapa (coluna) em que o card está
+    function getEtapa(card) {
+        return card.closest('.main-kanban-column-body')?.dataset.id || '';
+    }
+
+    // Percorre uma lista [texto, cor] e devolve a cor do primeiro texto encontrado
+    function corPorTexto(valor, lista) {
+        if (!valor) return '';
+        for (const [texto, cor] of lista) {
+            if (valor.includes(texto)) return cor;
+        }
+        return '';
+    }
+
+    // Converte "10/11/2026 14:30:00" em Date. Devolve null se não reconhecer.
+    function parseData(texto) {
+        const m = texto.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+        if (!m) return null;
+        return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
+    }
+
+    function colorir(card, cor) {
+        if (card.style.backgroundColor !== cor) {
+            card.style.backgroundColor = cor;
+        }
+    }
+
+    // Descobre a entidade e o funil atuais pela URL
+    function getPipeKey() {
+        const path = location.pathname;
+
+        // Leads (sem funis)
+        if (/\/crm\/lead\/kanban\/?$/.test(path)) return 'lead';
+
+        // Negócios com funil: /crm/deal/kanban/category/71/
+        const m = path.match(/\/crm\/deal\/(?:kanban\/)?category\/(\d+)/);
+        if (m) return 'deal:' + m[1];
+
+        // Negócios no funil padrão
+        if (/\/crm\/deal\/kanban\/?$/.test(path)) return 'deal:0';
+
+        return null;
+    }
+
+    function aplicar() {
+        const fn = PIPES[getPipeKey()];
+        if (!fn) return;
+        document.querySelectorAll('.crm-kanban-item').forEach(card => fn(card));
+    }
+
+    // ===== OBSERVER =====
+    let timer;
+    const observer = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(aplicar, 200);
     });
+    observer.observe(document.body, { childList: true, subtree: true });
 
+    aplicar();
 })();
