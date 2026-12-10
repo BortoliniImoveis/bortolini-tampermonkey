@@ -7,6 +7,8 @@
 // @match        https://bortoliniimoveis.bitrix24.com.br/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=bitrix24.com.br
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/BortoliniImoveis/bortolini-tampermonkey/main/script.user.js
+// @downloadURL  https://raw.githubusercontent.com/BortoliniImoveis/bortolini-tampermonkey/main/script.user.js
 // ==/UserScript==
 /* eslint-disable no-multi-spaces */
 (function () {
