@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS CORES GERAL
 // @namespace    http://tampermonkey.net/
-// @version      1.0.8
+// @version      1.0.9
 // @description  try to take over the world!
 // @author       Luiz Vanzo, Iago Alencar
 // @match        https://bortoliniimoveis.bitrix24.com.br/*
@@ -129,9 +129,44 @@
         ['CADÊNCIA',           '#fff3b3'], // amarelo pastel
     ];
 
+    // Leads de VENDA: SLA por etapa, em minutos desde "Modificado em".
+    // [trecho do título da coluna, limite amarelo, limite vermelho]
+    // < amarelo = verde | amarelo até < vermelho = amarelo | >= vermelho = vermelho
+    const LEADS_VENDA_SLA = [
+        ['NOVO LEAD',            5,  15],
+        ['TENTATIVA DE CONTATO', 120, 180],
+        ['EM ATENDIMENTO',       30, 180],
+        ['CADÊNCIA SDR',         120, 300], // Cadência SDR 1 e 2
+    ];
+
     function pipeLeads(card) {
+        if (getCampo(card, 'Tipo do Lead').includes('VENDA')) {
+            pipeLeadsVenda(card);
+            return;
+        }
+
         const status = getCampo(card, 'Status do Atendimento');
         colorir(card, corPorTexto(status, LEADS_CORES_STATUS));
+    }
+
+    function pipeLeadsVenda(card) {
+        const titulo = getTituloEtapa(card);
+        const sla = LEADS_VENDA_SLA.find(([nome]) => titulo.includes(nome));
+        const modificado = parseData(getCampo(card, 'Modificado em'));
+        if (!sla || !modificado) {
+            colorir(card, '');
+            return;
+        }
+
+        const [, amarelo, vermelho] = sla;
+        const minutos = (Date.now() - modificado.getTime()) / 60000;
+        if (minutos >= vermelho) {
+            colorir(card, '#ffc9c9'); // vermelho pastel
+        } else if (minutos >= amarelo) {
+            colorir(card, '#fff3b3'); // amarelo pastel
+        } else {
+            colorir(card, '#b3f2cc'); // verde claro
+        }
     }
 
     // ===== HELPERS =====
@@ -152,6 +187,13 @@
     // ID da etapa (coluna) em que o card está
     function getEtapa(card) {
         return card.closest('.main-kanban-column-body')?.dataset.id || '';
+    }
+
+    // Título (em maiúsculas) da coluna em que o card está, ex.: "1. NOVO LEAD"
+    function getTituloEtapa(card) {
+        const coluna = card.closest('.main-kanban-column');
+        const titulo = coluna?.querySelector('[data-testid^="crm-kanban-stage-title-"]');
+        return titulo ? titulo.innerText.trim().toUpperCase() : '';
     }
 
     // Percorre uma lista [texto, cor] e devolve a cor do primeiro texto encontrado
