@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS CORES GERAL
 // @namespace    http://tampermonkey.net/
-// @version      1.0.10
+// @version      1.0.11
 // @description  try to take over the world!
 // @author       Luiz Vanzo, Iago Alencar
 // @match        https://bortoliniimoveis.bitrix24.com.br/*
@@ -138,7 +138,7 @@
         ['NOVO LEAD',            5,  15],
         ['TENTATIVA DE CONTATO', 120, 180],
         ['EM ATENDIMENTO',       30, 180],
-        ['CADÊNCIA SDR',         120, 300], // Cadência SDR 1 e 2
+        ['CADÊNCIA DO SDR',      120, 300], // 1ª e 2ª Cadência do SDR
     ];
 
     function pipeLeads(card) {
@@ -211,7 +211,30 @@
 
     // Converte "10/11/2026 14:30:00", "10/11/2026 14:30" ou "10/11/2026" em Date
     // (sem hora = 00:00). Devolve null se não reconhecer.
+    //
+    // Também entende os formatos relativos que o Bitrix usa para datas recentes.
+    // Como "hoje"/"ontem" não trazem hora, usa o MENOR tempo possível decorrido:
+    //   "agora" / "N segundos atrás" -> agora
+    //   "N minutos atrás" / "N horas atrás" -> agora - N
+    //   "hoje"  -> agora - 3h (o Bitrix mostra "N horas atrás" até 2h)
+    //   "ontem" -> 00:00 de hoje
     function parseData(texto) {
+        const t = texto.toLowerCase();
+        const agora = Date.now();
+
+        const rel = t.match(/(\d+)\s*(segundo|minuto|hora)s?\s+atrás/);
+        if (rel) {
+            const mult = { segundo: 1000, minuto: 60000, hora: 3600000 }[rel[2]];
+            return new Date(agora - rel[1] * mult);
+        }
+        if (/\bagora\b/.test(t)) return new Date(agora);
+        if (/\bhoje\b/.test(t)) return new Date(agora - 3 * 3600000);
+        if (/\bontem\b/.test(t)) {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
         const m = texto.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
         if (!m) return null;
         return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
