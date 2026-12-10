@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS CORES GERAL
 // @namespace    http://tampermonkey.net/
-// @version      1.0.9
+// @version      1.0.10
 // @description  try to take over the world!
 // @author       Luiz Vanzo, Iago Alencar
 // @match        https://bortoliniimoveis.bitrix24.com.br/*
@@ -172,12 +172,14 @@
     // ===== HELPERS =====
 
     // Valor (em maiúsculas) do campo cujo título contém o texto informado
+    // (comparação sem diferenciar maiúsculas/minúsculas)
     function getCampo(card, titulo) {
+        const alvo = titulo.toUpperCase();
         const fields = card.querySelectorAll('.crm-kanban-item-fields-item');
         for (const f of fields) {
             const t = f.querySelector('.crm-kanban-item-fields-item-title-text');
             const v = f.querySelector('.crm-kanban-item-fields-item-value');
-            if (t && v && t.innerText.includes(titulo)) {
+            if (t && v && t.innerText.toUpperCase().includes(alvo)) {
                 return v.innerText.trim().toUpperCase();
             }
         }
