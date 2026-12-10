@@ -205,11 +205,12 @@
         return '';
     }
 
-    // Converte "10/11/2026 14:30:00" em Date. Devolve null se não reconhecer.
+    // Converte "10/11/2026 14:30:00", "10/11/2026 14:30" ou "10/11/2026" em Date
+    // (sem hora = 00:00). Devolve null se não reconhecer.
     function parseData(texto) {
-        const m = texto.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+        const m = texto.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
         if (!m) return null;
-        return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
+        return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
     }
 
     function colorir(card, cor) {
