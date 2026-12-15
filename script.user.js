@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CARDS CORES GERAL
 // @namespace    http://tampermonkey.net/
-// @version      1.0.11
+// @version      1.0.12
 // @description  try to take over the world!
 // @author       Luiz Vanzo, Iago Alencar
 // @match        https://bortoliniimoveis.bitrix24.com.br/*
@@ -21,6 +21,7 @@
         'deal:71': pipeCaptacaoLocacao,
         'deal:117': pipeLocacao,
         'lead':    pipeLeads,
+        'spa:1140': pipeChamadosMarketing,
     };
 
     // ===== NEGÓCIOS - FUNIL 1 - CAPTAÇÃO VENDAS =====
@@ -171,6 +172,21 @@
         }
     }
 
+    // ===== SPA 1140 - CHAMADOS MARKETING =====
+    // A cor vem do campo "[MKT] Termômetro da tarefa", que os BPs 3361 (ao alterar)
+    // e 3397 (diário) calculam a partir da data de entrega final e da prioridade.
+    // O campo precisa estar visível no card do kanban.
+    const MARKETING_CORES_TERMOMETRO = [
+        ['ATRASADA',          '#ffc9c9'], // vermelho pastel
+        ['PRÓXIMO',           '#ffd8a8'], // laranja pastel
+        ['NO PRAZO',          '#b3f2cc'], // verde claro
+    ];
+
+    function pipeChamadosMarketing(card) {
+        const termometro = getCampo(card, 'Termômetro da tarefa');
+        colorir(card, corPorTexto(termometro, MARKETING_CORES_TERMOMETRO));
+    }
+
     // ===== HELPERS =====
 
     // Valor (em maiúsculas) do campo cujo título contém o texto informado
@@ -259,6 +275,10 @@
 
         // Negócios no funil padrão
         if (/\/crm\/deal\/kanban\/?$/.test(path)) return 'deal:0';
+
+        // SPAs (processos inteligentes): /crm/type/1140/kanban/ ou .../kanban/category/83/
+        const spa = path.match(/\/crm\/type\/(\d+)\/kanban\b/);
+        if (spa) return 'spa:' + spa[1];
 
         return null;
     }
